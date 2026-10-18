@@ -5,7 +5,7 @@ import JudgeSpread from './JudgeSpread';
 import { href } from './router';
 import type { JudgeScore, LeaderboardEntry, RunManifest, ScenarioScore, Synthesis } from './types';
 
-const COMMANDS = `git clone https://github.com/relaywright/mcp-tournament.git
+const COMMANDS = `git clone https://github.com/samalbanese/mcp-tournament.git
 cd mcp-tournament
 npm install && npm run build
 npm --prefix gui install && npm --prefix gui run build
@@ -150,7 +150,7 @@ export function RunItYourself() {
       <p className="eyebrow">EVERY WORD ABOVE IS REAL MODEL OUTPUT</p>
       <h2>Run it yourself</h2>
       <p>Bring your own OpenRouter key. A full run costs cents, and the evidence stays on your machine.</p>
-      <a href="https://github.com/relaywright/mcp-tournament#readme">Or wire it into Claude Desktop / Cursor: see the README <span>↗</span></a>
+      <a href="https://github.com/samalbanese/mcp-tournament#readme">Or wire it into Claude Desktop / Cursor: see the README <span>↗</span></a>
     </div>
     <div className="command-block">
       <div><span>LOCAL SETUP / POWERSHELL OR TERMINAL</span><button type="button" onClick={() => void copy()}>{copied ? 'COPIED' : 'COPY'}</button></div>

@@ -220,7 +220,7 @@ export function WorkspaceShell({
               </>
             )}
             <a
-              href="https://github.com/relaywright/mcp-tournament"
+              href="https://github.com/samalbanese/mcp-tournament"
               target="_blank"
               rel="noreferrer"
             >
@@ -282,7 +282,7 @@ export function WorkspaceShell({
                 </>
               )}
               <a
-                href="https://github.com/relaywright/mcp-tournament"
+                href="https://github.com/samalbanese/mcp-tournament"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -301,11 +301,11 @@ export function WorkspaceShell({
           <span>
             Local-first. Open source. Built by{" "}
             <a
-              href="https://github.com/relaywright"
+              href="https://github.com/samalbanese"
               target="_blank"
               rel="noreferrer"
             >
-              relaywright ↗
+              Sam Albanese ↗
             </a>
           </span>
         </footer>

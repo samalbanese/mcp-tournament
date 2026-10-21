@@ -11,8 +11,8 @@
     "import-study": "node scripts/import-study.mjs"
   },
   "dependencies": {
-    "react": "19.2.7",
-    "react-dom": "19.2.7"
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   },
   "devDependencies": {
     "@types/react": "19.2.17",

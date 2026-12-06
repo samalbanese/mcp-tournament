@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createContext } from './data.js';
 import { registerPrompts } from './prompts.js';
 import { registerResources } from './resources.js';
+import { publishToolSchemasAsDefaultDialect } from './schema-dialect.js';
 import { registerTools } from './tools.js';
 
 export interface CreateServerOptions {
@@ -39,6 +40,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       'plugin: "<bench name>". Judges for a run can be chosen with judgeModels.',
     ].join('\n'),
   });
+  publishToolSchemasAsDefaultDialect(server);
   const ctx = createContext(options.resultsRoot, options.benchesDir, options.fetch);
   registerTools(server, ctx);
   registerResources(server, ctx);

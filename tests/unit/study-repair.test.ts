@@ -261,19 +261,25 @@ describe('study repair', { timeout: 30_000 }, () => {
     expect(fs.existsSync(failuresFile())).toBe(false);
   });
 
-  it.each(['throw', 'invalid'])('keeps a judge gap when the repair returns %s', async kind => {
+  it.each(['throw', 'invalid', 'invalid, then a rejected re-ask'])('keeps a judge gap when the repair returns %s', async kind => {
     await finishedWithGap();
+    const contextLimit = "400 This endpoint's maximum context length is 65536 tokens";
     if (kind === 'throw') failure = call => missingJudge(call) ? 'Still unavailable' : undefined;
     else invalid = missingJudge;
+    if (kind === 'invalid, then a rejected re-ask') {
+      failure = call => missingJudge(call) && call.text.includes('could not be used') ? contextLimit : undefined;
+    }
     const oldSynthesis = fs.readFileSync(artifact('judges', 'synthesis.json'), 'utf8');
     const result = await repairStudy(study(), options());
-    const error = `judge anthropic judge: ${kind === 'throw' ? 'Still unavailable' : 'anthropic judge returned invalid score JSON'}`;
+    const reason = { throw: 'Still unavailable', invalid: 'anthropic judge returned invalid score JSON',
+      'invalid, then a rejected re-ask': `anthropic judge returned invalid score JSON; asking it again failed: ${contextLimit}` }[kind];
+    const error = `judge anthropic judge: ${reason}`;
     expect(result).toMatchObject({ answersRerun: 0, judgeSeatsFilled: 0,
       remaining: [{ runId: path.basename(runDirs()[0]), model: 'openai/test@low', scenario: 'one', error }] });
     expect(read(failuresFile())).toEqual([{ model: 'openai/test@low', scenario: 'one', error }]);
     expect(fs.readFileSync(artifact('judges', 'synthesis.json'), 'utf8')).toBe(oldSynthesis);
     expect(calls.every(missingJudge)).toBe(true);
-    if (kind === 'invalid') expect(fs.readFileSync(artifact('judges', 'custom_1.failed.txt'), 'utf8')).toBe('invalid score output');
+    if (kind !== 'throw') expect(fs.readFileSync(artifact('judges', 'custom_1.failed.txt'), 'utf8')).toBe('invalid score output');
   });
 
   it('does nothing when no repairable gaps exist, including unmatched entries', async () => {
@@ -529,7 +535,10 @@ describe('study repair', { timeout: 30_000 }, () => {
     const result = await repairStudy(study(), options());
     expect(result.judgeSeatsFilled).toBe(1);
     expect(result.remaining).toEqual([{ runId: path.basename(runDirs()[0]), model: 'openai/test@low', scenario: 'one',
-      error: `synthesis: ${kind === 'throw' ? 'Unavailable synthesis' : 'invalid score output'}` }]);
+      error: `synthesis: ${kind === 'throw' ? 'Unavailable synthesis'
+        : 'the synthesizer (z-ai/synthesis) did not return readable JSON in 3 tries; its last reply is saved as synthesis.failed.txt next to the judge scores'}` }]);
+    // An unreadable reply is kept for diagnosis instead of being pasted into failures.json.
+    expect(fs.existsSync(artifact('judges', 'synthesis.failed.txt'))).toBe(kind === 'invalid');
     expect(fs.readFileSync(artifact('judges', 'synthesis.json'), 'utf8')).toBe(old);
     expect(result.analysis?.answers.analyzed).toBe(6);
     expect(collectScores(study(), runDirs())).toHaveLength(18);

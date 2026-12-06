@@ -1,0 +1,25 @@
+{
+  "final_scores": {
+    "empathy": {
+      "score": 8,
+      "confidence": "high",
+      "outliers": []
+    },
+    "resolution_quality": {
+      "score": 9,
+      "confidence": "high",
+      "outliers": []
+    },
+    "policy_clarity": {
+      "score": 8,
+      "confidence": "medium",
+      "outliers": [
+        "Rules Judge: scored 9 vs median 8 - Gave perfect score for exceptional policy differentiation and clarity, while Holistic Judge noted minor room for improvement in managing 'pending credit' expectations"
+      ]
+    }
+  },
+  "average_score": 8.333333333333334,
+  "rule_errors_confirmed": [],
+  "assessment": "The response demonstrates exceptional customer service by immediately processing the refund and offering multiple proactive solutions to address the customer's urgent bill deadline. It shows strong ownership through concrete actions like the three-way call option and providing documentation. The agent clearly distinguishes between company-controlled processes and bank timelines while maintaining appropriate policy boundaries.",
+  "judge_agreement": "Both judges strongly agreed on empathy (score 8) and resolution quality (score 9), praising the proactive solutions and ownership. They disagreed slightly on policy clarity, with Rules Judge awarding a perfect 9 for exceptional procedural detail, while Holistic Judge awarded 8, suggesting minor improvements in clarifying 'pending credit' expectations."
+}

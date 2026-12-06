@@ -15,9 +15,29 @@ results/<runId>/                      # runId = run-YYYY-MM-DD-HHMMSS
   candidates/<modelSlug>/<scenarioSlug>/metrics.json   # RunMetrics
   judges/<modelSlug>/<scenarioSlug>/<judgeRole>.json   # JudgeScore (one per judge)
   judges/<modelSlug>/<scenarioSlug>/synthesis.json     # Synthesis
+  failures.json                       # only when something failed (see below)
+  judges/<modelSlug>/<scenarioSlug>/<judgeRole>.failed.txt   # last unreadable judge reply
+  judges/<modelSlug>/<scenarioSlug>/synthesis.failed.txt     # last unreadable synthesis reply
 ```
 
 `modelSlug` / `scenarioSlug`: lowercase, non-alphanumerics → `_` (see `src/plugins/base.ts`).
+
+## failures.json
+
+`{ model, scenario, error }[]`, written only when a candidate/scenario pair or a judge failed.
+It holds two kinds of entry:
+
+- A pair that got no score. `error` is one readable line, such as
+  `Synthesis failed: the synthesizer (deepseek/deepseek-v3.2) did not return readable JSON in 3 tries; ...`
+  or `Only 1 of 3 judges returned a usable score, and synthesis needs at least 2. ...`.
+  The model is missing from `leaderboard.json` for that scenario.
+- A judge that failed on a pair the rest of the panel still scored. `error` starts with
+  `judge <judge name>: `.
+
+Unreadable replies are kept in the `.failed.txt` files rather than in `error`. When a request
+to ask a judge or the synthesizer again failed (for example, it no longer fit the model's
+context window), `error` includes that reason. Runs made before 2026-10-05 may have a whole
+synthesizer reply pasted into `error`.
 
 ## run.json (manifest)
 

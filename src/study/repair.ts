@@ -10,11 +10,12 @@ import type { JudgeConfig } from '../config/judges.js';
 import type { CandidateModel } from '../config/models.js';
 import { buildLeaderboard } from '../phases/aggregator.js';
 import { runScenario } from '../phases/executor.js';
-import { evaluateWithJudges } from '../phases/judge-runner.js';
+import { evaluateWithJudges, saveSynthesisFailure, unreadableJudgeReason } from '../phases/judge-runner.js';
 import { assertRoutesReady, defaultResultsRoot } from '../pipeline.js';
 import { modelSlug, scenarioSlug, type TestCase, type Turn } from '../plugins/base.js';
 import { effectiveScenario, normalizeRunPlan, type ResolvedRunPlan } from '../run-plan.js';
 import { JudgeScoreSchema } from '../schemas/judge-score.js';
+import { redactProviderKeys } from '../utils/redact.js';
 import type { StudyAnalysis } from './analyze.js';
 import { planBatches, validateStudyAgainstBenches } from './batches.js';
 import { acquireStudyLock, assertUnchanged } from './lock.js';
@@ -233,7 +234,7 @@ export async function repairStudy(input: Study, options: RepairStudyOptions): Pr
         const { candidate, scenario } = answer;
         const { scenarioCase, candidateDir, judgeDir } = answerDirs(runDir, plan, candidate, scenario);
         const gaps: RepairGap[] = [];
-        const gap = (error: string) => gaps.push({ runId: batch.runId, model: candidate.id, scenario: scenario.id, error });
+        const gap = (error: string) => gaps.push({ runId: batch.runId, model: candidate.id, scenario: scenario.id, error: redactProviderKeys(error) });
         const label = `${batch.batchId} ${candidate.id} ${scenario.id}`;
         if (answer.pair) {
           report(`Starting answer ${label}`);
@@ -267,7 +268,7 @@ export async function repairStudy(input: Study, options: RepairStudyOptions): Pr
             fs.mkdirSync(judgeDir, { recursive: true });
             if (!result.parsed) {
               fs.writeFileSync(path.join(judgeDir, `${judge.role}.failed.txt`), result.raw);
-              throw new Error(`${judge.name} returned invalid score JSON`);
+              throw new Error(unreadableJudgeReason(judge.name, result));
             }
             fs.writeFileSync(path.join(judgeDir, `${judge.role}.json`), JSON.stringify(result.parsed, null, 2));
             fs.rmSync(path.join(judgeDir, `${judge.role}.failed.txt`), { force: true });
@@ -283,8 +284,9 @@ export async function repairStudy(input: Study, options: RepairStudyOptions): Pr
           try {
             const result = await runSynthesis(scenarioCase, savedJudges(judgeDir, plan),
               plan.synthesizer.model, { route: plan.synthesizer.route, reasoning: plan.synthesizer.reasoning, thinks: plan.synthesizer.thinks });
-            if (!result.synthesis) throw new Error(result.raw);
+            if (!result.synthesis) throw new Error(saveSynthesisFailure(judgeDir, plan.synthesizer.model, result));
             fs.writeFileSync(path.join(judgeDir, 'synthesis.json'), JSON.stringify(result.synthesis, null, 2));
+            fs.rmSync(path.join(judgeDir, 'synthesis.failed.txt'), { force: true });
           } catch (error) {
             gap(`synthesis: ${message(error)}`);
           }

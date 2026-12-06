@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runJudge, type JudgeResult } from '../agents/judge-agent.js';
 import { runSynthesis, type SynthesisOptions, type SynthesisResult } from '../agents/synthesizer.js';
-import { JUDGES, type JudgeConfig } from '../config/judges.js';
+import { JUDGES, SYNTHESIZER, type JudgeConfig } from '../config/judges.js';
 import { modelSlug, scenarioSlug, type TestCase, type TournamentPlugin, type Turn } from '../plugins/base.js';
 import type { Synthesis } from '../schemas/synthesis.js';
 import { log } from '../utils/logger.js';
@@ -11,6 +11,32 @@ export interface JudgePhaseResult {
   judgeResults: JudgeResult[];
   failedJudges: Array<{ judge: string; error: string }>;
   synthesis: SynthesisResult;
+}
+
+/**
+ * Saves an unreadable synthesis reply next to the judge scores and returns the one-line reason
+ * for failures.json. The raw reply goes to its own file: it can be kilobytes of model text.
+ */
+export function saveSynthesisFailure(judgeDir: string, model: string, result: SynthesisResult): string {
+  if (result.parseError === undefined) return result.raw;
+  fs.mkdirSync(judgeDir, { recursive: true });
+  fs.writeFileSync(path.join(judgeDir, 'synthesis.failed.txt'), result.raw);
+  const tries = `${result.replies} ${result.replies === 1 ? 'try' : 'tries'}`;
+  // The cause goes before the file hint: the GUI shortens long reasons from the end.
+  return `the synthesizer (${model}) did not return readable JSON in ${tries}${askedAgain(result)}; its last reply is saved as synthesis.failed.txt next to the judge scores`;
+}
+
+/** The one-line reason a judge's reply could not be used, for failures.json. */
+export function unreadableJudgeReason(judgeName: string, result: JudgeResult): string {
+  return `${judgeName} returned invalid score JSON${askedAgain(result)}`;
+}
+
+function askedAgain(result: { requestError?: string }): string {
+  return result.requestError ? `; asking it again failed: ${result.requestError}` : '';
+}
+
+function describeJudgeFailure(failure: { judge: string; error: string }): string {
+  return failure.error.startsWith(failure.judge) ? failure.error : `${failure.judge}: ${failure.error}`;
 }
 
 function singleJudgeSynthesis(result: JudgeResult): Synthesis {
@@ -54,7 +80,7 @@ export async function evaluateWithJudges(
       // Keep the unparseable output on disk — without it, a failed judge
       // leaves nothing to diagnose (only the one-line error in failures.json).
       fs.writeFileSync(path.join(judgeDir, `${judge.role}.failed.txt`), result.raw);
-      throw new Error(`${judge.name} returned invalid score JSON`);
+      throw new Error(unreadableJudgeReason(judge.name, result));
     }
     fs.writeFileSync(
       path.join(judgeDir, `${judge.role}.json`),
@@ -73,17 +99,23 @@ export async function evaluateWithJudges(
   if (!judgeResults.length) {
     throw new Error(`All judges failed: ${failedJudges.map(failure => `${failure.judge}: ${failure.error}`).join('; ')}`);
   }
+  if (useSynthesizer && judgeResults.length < 2) {
+    throw new Error(`Only ${judgeResults.length} of ${judges.length} judges returned a usable score, and synthesis needs at least 2. ${failedJudges.map(describeJudgeFailure).join('; ')}.`);
+  }
 
   let synthesis: SynthesisResult;
   if (useSynthesizer) {
     synthesis = await runSynthesis(scenario, judgeResults, synthesizerModel, synthesizerOptions);
-    if (!synthesis.synthesis) throw new Error(`Synthesis failed: ${synthesis.raw}`);
+    if (!synthesis.synthesis) {
+      throw new Error(`Synthesis failed: ${saveSynthesisFailure(judgeDir, synthesizerModel ?? SYNTHESIZER.model, synthesis)}`);
+    }
   } else {
     const derived = singleJudgeSynthesis(judgeResults[0]);
     synthesis = {
       synthesis: derived,
       raw: JSON.stringify(derived),
       parseSuccess: true,
+      replies: 0,
       metrics: { inputTokens: 0, outputTokens: 0, timeMs: 0 },
     };
   }
@@ -91,5 +123,6 @@ export async function evaluateWithJudges(
     path.join(judgeDir, 'synthesis.json'),
     JSON.stringify(synthesis.synthesis, null, 2),
   );
+  fs.rmSync(path.join(judgeDir, 'synthesis.failed.txt'), { force: true });
   return { judgeResults, failedJudges, synthesis };
 }

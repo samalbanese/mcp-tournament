@@ -1,4 +1,4 @@
-import type { LeaderboardEntry } from './types';
+import type { LeaderboardEntry, RunFailure } from './types';
 
 export interface Health { ok: true; version: string }
 export interface ApiModel {
@@ -18,7 +18,17 @@ export interface RunRequest {
   judgeModels?: Record<string, string>;
   synthesizerModel?: string;
 }
-export interface RunProgress { runId: string; status: 'running' | 'done' | 'error'; logTail: string[]; leaderboard?: LeaderboardEntry[]; error?: string }
+export interface RunProgress {
+  runId: string; status: 'running' | 'done' | 'error'; logTail: string[]; leaderboard?: LeaderboardEntry[]; error?: string;
+  /** Candidate IDs requested; older servers omit it. */
+  models?: string[];
+  /** Scenario IDs in the run; older servers omit it. */
+  scenarios?: string[];
+  /** Pairs that got no score. A finished run can still have these. */
+  failures?: RunFailure[];
+  /** Judges that failed on pairs the rest of the panel still scored. */
+  judgeFailures?: RunFailure[];
+}
 export interface BenchCriterion { name: string; description: string }
 export interface BenchDefinition {
   name: string;

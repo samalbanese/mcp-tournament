@@ -1,10 +1,10 @@
 import { getModelClient } from '../clients/index.js';
-import { RETRY_ATTEMPTS } from '../config/constants.js';
 import { outputAllowance } from '../config/reasoning.js';
 import type { JudgeConfig } from '../config/judges.js';
 import type { TestCase, TournamentPlugin, Turn } from '../plugins/base.js';
 import { JudgeScoreSchema, type JudgeScore } from '../schemas/judge-score.js';
 import { buildJudgeSystemPrompt, buildJudgeUserPrompt } from '../prompts/judge-prompts.js';
+import { parseJsonReply, requestJson, type JsonReply } from './json-reply.js';
 
 export interface JudgeResult {
   judgeName: string;
@@ -14,18 +14,15 @@ export interface JudgeResult {
   raw: string;
   parsed: JudgeScore | null;
   parseSuccess: boolean;
+  /** Why the last reply could not be read; absent on success. */
+  parseError?: string;
+  /** Why asking again failed after an unreadable reply, if it did. */
+  requestError?: string;
   metrics: { inputTokens: number; outputTokens: number; timeMs: number };
 }
 
-function parseJudgeJson(text: string): JudgeScore | null {
-  const jsonMatch = text.match(/\`\`\`json\s*([\s\S]*?)\`\`\`/) ?? text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
-  try {
-    const result = JudgeScoreSchema.safeParse(JSON.parse(jsonMatch[1] ?? jsonMatch[0]));
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
+export function parseJudgeReply(text: string): JsonReply<JudgeScore> {
+  return parseJsonReply(text, JudgeScoreSchema);
 }
 
 export async function runJudge(
@@ -37,46 +34,25 @@ export async function runJudge(
   const system = buildJudgeSystemPrompt(judge);
   const prompt = buildJudgeUserPrompt(plugin, judge.pluginRole ?? judge.role, scenario, turns);
   const startedAt = Date.now();
-  let raw = '';
-  let inputTokens = 0;
-  let outputTokens = 0;
-
-  // Budget models occasionally emit token-corrupted JSON. A fresh sample
-  // nearly always parses, so re-generate before failing this judge.
-  for (let attempt = 0; attempt <= RETRY_ATTEMPTS; attempt++) {
-    const response = await getModelClient(judge.route).createMessage({
+  const result = await requestJson(`[Judge] ${judge.name} (${judge.model})`, prompt,
+    messages => getModelClient(judge.route).createMessage({
       model: judge.model,
       max_tokens: outputAllowance('judge', judge.thinks),
       reasoning: judge.reasoning,
       system,
-      messages: [{ role: 'user', content: prompt }],
-    });
-    raw = response.text;
-    inputTokens += response.usage.input_tokens;
-    outputTokens += response.usage.output_tokens;
-    const parsed = parseJudgeJson(raw);
-    if (parsed) {
-      return {
-        judgeName: judge.name,
-        judgeRole: judge.role,
-        judgeModel: judge.model,
-        judgeFamily: judge.family,
-        raw,
-        parsed,
-        parseSuccess: true,
-        metrics: { inputTokens, outputTokens, timeMs: Date.now() - startedAt },
-      };
-    }
-  }
-
+      messages,
+    }),
+    parseJudgeReply);
   return {
     judgeName: judge.name,
     judgeRole: judge.role,
     judgeModel: judge.model,
     judgeFamily: judge.family,
-    raw,
-    parsed: null,
-    parseSuccess: false,
-    metrics: { inputTokens, outputTokens, timeMs: Date.now() - startedAt },
+    raw: result.raw,
+    parsed: result.value,
+    parseSuccess: result.value !== null,
+    parseError: result.error,
+    requestError: result.requestError,
+    metrics: { inputTokens: result.inputTokens, outputTokens: result.outputTokens, timeMs: Date.now() - startedAt },
   };
 }

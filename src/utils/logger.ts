@@ -1,3 +1,5 @@
+import { redactProviderKeys } from './redact.js';
+
 type LogLevel = 'error' | 'warn' | 'info' | 'debug';
 
 const LOG_LEVELS: Record<LogLevel, number> = {
@@ -21,7 +23,8 @@ function formatMsg(level: LogLevel, msg: string): string {
 }
 
 function writeLine(level: LogLevel, msg: string): void {
-  const line = formatMsg(level, msg);
+  // Provider errors can echo the API key; log lines reach the terminal and the GUI log tail.
+  const line = formatMsg(level, redactProviderKeys(msg));
   console.error(line);
   for (const listener of listeners) {
     try {

@@ -7,6 +7,8 @@ export interface RunManifest { runId: string; plugin: string; createdAt: string;
 export interface FinalCriterion { score: number; confidence: Confidence; outliers: string[] }
 export interface ScenarioScore { scenarioId: string; scenarioName: string; average: number; scores: Record<string, FinalCriterion>; ruleErrors: string[]; flags: string[] }
 export interface LeaderboardEntry { modelId: string; modelName: string; tier: string; overallAverage: number; scenarioScores: ScenarioScore[] }
+/** One failures.json entry: a pair that got no score, or a "judge <name>: ..." miss on a pair that did. */
+export interface RunFailure { model: string; scenario: string; error: string }
 export interface ToolCall { name: string; arguments: Record<string, unknown>; result: string; valid: boolean }
 export interface TurnMetrics { ttfbMs: number | null; totalTimeMs: number; inputTokens: number; outputTokens: number }
 export interface Turn { turn: number; role: 'candidate' | 'participant'; content: string; toolCalls?: ToolCall[]; metrics?: TurnMetrics }

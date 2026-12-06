@@ -8,6 +8,7 @@ import { runScenario } from './phases/executor.js';
 import { evaluateWithJudges } from './phases/judge-runner.js';
 import { getPlugin } from './plugins/index.js';
 import { log, logError } from './utils/logger.js';
+import { redactProviderKeys } from './utils/redact.js';
 import { effectiveScenario, normalizeRunPlan, RunPlanError, type JudgeSeat, type ResolvedRunPlan } from './run-plan.js';
 
 export { selectJudges } from './run-plan.js';
@@ -40,12 +41,22 @@ export interface EvaluateOptions {
   onProgress?: (progress: EvaluateProgress) => void;
 }
 
+export interface PairFailure { model: string; scenario: string; error: string }
+
 export interface TournamentRun {
   runId: string;
   runDir: string;
   leaderboard: LeaderboardEntry[];
-  failures?: Array<{ model: string; scenario: string; error: string }>;
-  judgeFailures?: Array<{ model: string; scenario: string; error: string }>;
+  failures?: PairFailure[];
+  judgeFailures?: PairFailure[];
+}
+
+/** Thrown when no candidate/scenario pair was scored; carries every failure, not just the first. */
+export class RunFailedError extends Error {
+  constructor(message: string, readonly failures: PairFailure[], readonly judgeFailures: PairFailure[]) {
+    super(message);
+    this.name = 'RunFailedError';
+  }
 }
 
 /**
@@ -154,8 +165,8 @@ export async function evaluateTournament(options: EvaluateOptions): Promise<Tour
 
   // A failed candidate/scenario is recorded and skipped rather than aborting the
   // whole tournament — one flaky model must not waste every other model's run.
-  const failures: Array<{ model: string; scenario: string; error: string }> = [];
-  const judgeFailures: Array<{ model: string; scenario: string; error: string }> = [];
+  const failures: PairFailure[] = [];
+  const judgeFailures: PairFailure[] = [];
   for (const candidate of candidates) {
     for (const scenario of scenarios) {
       const runScenarioCase = effectiveScenario(scenario, plan.turns);
@@ -182,12 +193,12 @@ export async function evaluateTournament(options: EvaluateOptions): Promise<Tour
           { route: plan.synthesizer.route, reasoning: plan.synthesizer.reasoning, thinks: plan.synthesizer.thinks },
         );
         for (const failure of judgePhase.failedJudges) {
-          const message = `judge ${failure.judge}: ${failure.error}`;
+          const message = redactProviderKeys(`judge ${failure.judge}: ${failure.error}`);
           judgeFailures.push({ model: candidate.id, scenario: scenario.id, error: message });
           logError(`  [${candidate.name}/${scenario.name}] ${message}`);
         }
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = redactProviderKeys(error instanceof Error ? error.message : String(error));
         failures.push({ model: candidate.id, scenario: scenario.id, error: message });
         logError(`  [${candidate.name}/${scenario.name}] Skipped: ${message}`);
       }
@@ -206,8 +217,10 @@ export async function evaluateTournament(options: EvaluateOptions): Promise<Tour
     );
   }
   if (failures.length === candidates.length * scenarios.length) {
-    throw new Error(
+    throw new RunFailedError(
       `Every candidate/scenario pair failed. First error: ${failures[0].error}`,
+      failures,
+      judgeFailures,
     );
   }
   return {

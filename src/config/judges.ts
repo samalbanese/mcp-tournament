@@ -26,6 +26,8 @@ export interface JudgeConfig {
 // judging when budget allows.
 const DEFAULT_MODELS: Record<string, string> = {
   judge_rules: 'deepseek/deepseek-v3.2',
+  // Writes a long "Thinking Process:" preamble before its JSON (seen 2026-10-05); the reply
+  // parser reads the final object, so this needs no retries and stays the cheapest seat.
   judge_creative: 'qwen/qwen3.5-flash-02-23',
   judge_holistic: 'google/gemini-2.5-flash-lite',
   judge_authentic_voice: 'mistralai/mistral-small-3.2-24b-instruct',

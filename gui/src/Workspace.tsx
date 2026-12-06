@@ -13,11 +13,19 @@ import {
   disagreementCount,
   weightedRanking,
 } from "./analysis";
-import { loadRun, loadSynthesis, loadTurns } from "./data";
+import { loadFailures, loadRun, loadSynthesis, loadTurns } from "./data";
 import { humanizePlugin } from "./format";
 import EvidenceText from "./EvidenceText";
+import { hasGaps, runOutcome } from "./outcome";
+import OutcomeNotes from "./OutcomeNotes";
 import { href, type Route } from "./router";
-import type { LeaderboardEntry, RunManifest, Synthesis, Turn } from "./types";
+import type {
+  LeaderboardEntry,
+  RunFailure,
+  RunManifest,
+  Synthesis,
+  Turn,
+} from "./types";
 
 type IconName =
   | "grid"
@@ -378,6 +386,33 @@ export default function RunWorkspace({
   const [weights, setWeights] = useState<Record<string, number>>(() =>
     Object.fromEntries(criteria.map((criterion) => [criterion, 1])),
   );
+  const [failures, setFailures] = useState<RunFailure[]>([]);
+  useEffect(() => {
+    let active = true;
+    void loadFailures(run.runId).then((loaded) => {
+      if (active) setFailures(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [run.runId]);
+  const outcome = runOutcome(
+    run.candidates.map((candidate) => candidate.id),
+    run.scenarios.map((scenario) => scenario.id),
+    entries,
+    failures,
+  );
+  const outcomeNotes = (
+    <OutcomeNotes
+      className="studio-outcome"
+      outcome={outcome}
+      total={run.candidates.length}
+      nameOf={(model) =>
+        run.candidates.find((candidate) => candidate.id === model)?.name ??
+        model
+      }
+    />
+  );
   if (!entries.length)
     return (
       <div className="studio-page">
@@ -386,6 +421,7 @@ export default function RunWorkspace({
           This run has no scores to compare. Choose another experiment or
           inspect the run locally.
         </p>
+        {outcomeNotes}
       </div>
     );
   const dissent = entries.reduce(
@@ -422,9 +458,13 @@ export default function RunWorkspace({
         />
       </section>
       <div className="experiment-context">
-        <span className="complete-badge">
-          <Icon name="check" size={12} /> RECORDED RUN
-        </span>
+        {hasGaps(outcome) ? (
+          <span className="complete-badge partial">⚠ PARTLY SCORED</span>
+        ) : (
+          <span className="complete-badge">
+            <Icon name="check" size={12} /> RECORDED RUN
+          </span>
+        )}
         <span>{run.scenarios[0]?.name ?? humanizePlugin(run.plugin)}</span>
         <time dateTime={run.createdAt}>
           {new Date(run.createdAt).toLocaleDateString("en-US", {
@@ -435,6 +475,7 @@ export default function RunWorkspace({
           })}
         </time>
       </div>
+      {outcomeNotes}
       <nav className="studio-tabs" aria-label="Experiment views">
         <a
           href={href({ view: "home", runId: run.runId })}
@@ -548,7 +589,11 @@ function Overview({
         <div>
           <span>CANDIDATE MODELS</span>
           <strong>{String(entries.length).padStart(2, "0")}</strong>
-          <small>Same scenario, different approaches</small>
+          <small>
+            {run.candidates.length > entries.length
+              ? `Scored, of ${run.candidates.length} entered`
+              : "Same scenario, different approaches"}
+          </small>
         </div>
         <div>
           <span>INDEPENDENT JUDGES</span>

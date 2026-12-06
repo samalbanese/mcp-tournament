@@ -1,16 +1,22 @@
 import { getModelClient, type ClientRoute } from '../clients/index.js';
-import { RETRY_ATTEMPTS } from '../config/constants.js';
 import { outputAllowance, type ReasoningLevel } from '../config/reasoning.js';
 import { SYNTHESIZER } from '../config/judges.js';
 import type { TestCase } from '../plugins/base.js';
 import { buildSynthesisPrompt } from '../prompts/judge-prompts.js';
 import { SynthesisSchema, type Synthesis } from '../schemas/synthesis.js';
 import type { JudgeResult } from './judge-agent.js';
+import { parseJsonReply, requestJson, type JsonReply } from './json-reply.js';
 
 export interface SynthesisResult {
   synthesis: Synthesis | null;
   raw: string;
   parseSuccess: boolean;
+  /** Why the last reply could not be read; absent on success and when synthesis never ran. */
+  parseError?: string;
+  /** How many replies the synthesizer sent; 0 when it was not asked. */
+  replies: number;
+  /** Why asking again failed after an unreadable reply, if it did. */
+  requestError?: string;
   metrics: { inputTokens: number; outputTokens: number; timeMs: number };
 }
 
@@ -40,17 +46,8 @@ export function normalizeSynthesisPayload(payload: unknown): unknown {
   return { ...candidate, final_scores: normalized };
 }
 
-function parseSynthesis(text: string): Synthesis | null {
-  const match = text.match(/\`\`\`json\s*([\s\S]*?)\`\`\`/) ?? text.match(/\{[\s\S]*\}/);
-  if (!match) return null;
-  try {
-    const result = SynthesisSchema.safeParse(
-      normalizeSynthesisPayload(JSON.parse(match[1] ?? match[0])),
-    );
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
+export function parseSynthesisReply(text: string): JsonReply<Synthesis> {
+  return parseJsonReply(text, SynthesisSchema, normalizeSynthesisPayload);
 }
 
 export async function runSynthesis(
@@ -65,6 +62,7 @@ export async function runSynthesis(
       synthesis: null,
       raw: 'Fewer than two valid judge scores',
       parseSuccess: false,
+      replies: 0,
       metrics: { inputTokens: 0, outputTokens: 0, timeMs: 0 },
     };
   }
@@ -75,37 +73,22 @@ export async function runSynthesis(
     parsed: result.parsed,
   })));
 
-  // Budget models occasionally emit token-corrupted JSON (e.g. "score": Pt.5,
-  // stray non-ASCII, unescaped quotes) that no normalizer can rescue. A fresh
-  // sample nearly always parses, so re-generate instead of failing the pair.
-  let raw = '';
-  let inputTokens = 0;
-  let outputTokens = 0;
-  for (let attempt = 0; attempt <= RETRY_ATTEMPTS; attempt++) {
-    const response = await getModelClient(route).createMessage({
+  const result = await requestJson(`[Synthesis] ${model}`, prompt,
+    messages => getModelClient(route).createMessage({
       model,
       max_tokens: outputAllowance('synthesis', thinks),
       reasoning,
       system: 'Synthesize independent evaluations into final scores. Return only valid JSON.',
-      messages: [{ role: 'user', content: prompt }],
-    });
-    raw = response.text;
-    inputTokens += response.usage.input_tokens;
-    outputTokens += response.usage.output_tokens;
-    const synthesis = parseSynthesis(raw);
-    if (synthesis) {
-      return {
-        synthesis,
-        raw,
-        parseSuccess: true,
-        metrics: { inputTokens, outputTokens, timeMs: Date.now() - startedAt },
-      };
-    }
-  }
+      messages,
+    }),
+    parseSynthesisReply);
   return {
-    synthesis: null,
-    raw,
-    parseSuccess: false,
-    metrics: { inputTokens, outputTokens, timeMs: Date.now() - startedAt },
+    synthesis: result.value,
+    raw: result.raw,
+    parseSuccess: result.value !== null,
+    parseError: result.error,
+    replies: result.replies,
+    requestError: result.requestError,
+    metrics: { inputTokens: result.inputTokens, outputTokens: result.outputTokens, timeMs: Date.now() - startedAt },
   };
 }

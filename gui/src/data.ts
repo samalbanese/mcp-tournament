@@ -1,4 +1,4 @@
-import type { JudgeScore, LeaderboardEntry, RunIndex, RunManifest, StudyDocument, Synthesis, Turn } from './types';
+import type { JudgeScore, LeaderboardEntry, RunFailure, RunIndex, RunManifest, StudyDocument, Synthesis, Turn } from './types';
 
 const root = 'data';
 export const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -22,6 +22,16 @@ export async function getJson<T>(path: string): Promise<T> {
 export const loadIndex = () => getJson<RunIndex>('index.json');
 export const loadRun = (runId: string) => getJson<RunManifest>(`${runId}/run.json`);
 export const loadLeaderboard = (runId: string) => getJson<LeaderboardEntry[]>(`${runId}/leaderboard.json`);
+/** failures.json exists only when something failed; a missing or unreadable file means none. */
+export async function loadFailures(runId: string): Promise<RunFailure[]> {
+  try {
+    const failures = await getJson<unknown>(`${runId}/failures.json`);
+    return Array.isArray(failures) ? failures.filter((item): item is RunFailure =>
+      typeof item?.model === 'string' && typeof item?.scenario === 'string' && typeof item?.error === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 export const loadStudy = (studyId: string) => getJson<StudyDocument>(`studies/${encodeURIComponent(studyId)}/study.json`);
 export const studyScoresUrl = (studyId: string) => `${root}/studies/${encodeURIComponent(studyId)}/scores.csv`;
 

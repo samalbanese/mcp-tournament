@@ -1,0 +1,63 @@
+{
+  "runId": "run-2026-10-05-130800",
+  "plugin": "customer-support",
+  "createdAt": "2026-10-05T13:08:00.196Z",
+  "candidates": [
+    {
+      "id": "deepseek/deepseek-v3.2",
+      "name": "DeepSeek V3.2",
+      "tier": "budget",
+      "route": "openrouter"
+    },
+    {
+      "id": "google/gemini-2.5-flash-lite",
+      "name": "Gemini 2.5 Flash Lite",
+      "tier": "budget",
+      "route": "openrouter"
+    },
+    {
+      "id": "meta-llama/llama-4-scout",
+      "name": "Llama 4 Scout",
+      "tier": "budget",
+      "route": "openrouter"
+    }
+  ],
+  "judges": [
+    {
+      "role": "rules",
+      "name": "Rules Judge",
+      "model": "deepseek/deepseek-v3.2",
+      "persona": "rules",
+      "route": "openrouter"
+    },
+    {
+      "role": "creative",
+      "name": "Creative Judge",
+      "model": "qwen/qwen3.5-flash-02-23",
+      "persona": "creative",
+      "route": "openrouter"
+    },
+    {
+      "role": "holistic",
+      "name": "Holistic Judge",
+      "model": "google/gemini-2.5-flash-lite",
+      "persona": "holistic",
+      "route": "openrouter"
+    }
+  ],
+  "synthesizer": {
+    "model": "deepseek/deepseek-v3.2",
+    "route": "openrouter"
+  },
+  "scenarios": [
+    {
+      "id": "billing-dispute",
+      "name": "Duplicate Subscription Charge"
+    }
+  ],
+  "turns": null,
+  "participant": {
+    "model": "deepseek/deepseek-v3.2",
+    "route": "openrouter"
+  }
+}

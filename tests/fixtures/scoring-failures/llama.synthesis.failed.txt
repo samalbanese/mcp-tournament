@@ -1,0 +1,27 @@
+```json
+{
+  "final_scores": {
+    "empathy": {
+      "score": 7,
+      "confidence": "medium",
+      "outliers": []
+    },
+    "resolution_quality": {
+      "score":课堂教学据实际情况调整
+med：8.5→8, 因为gemini8、deepseek9→median 8.5（无小数位取8）
+但你的median指南说“where possible”，返回整数时我来四舍五入，改成8即可
+      "confidence": "high",
+      "outliers": []
+    },
+    "policy_clarity": {
+      "score": 7.5,
+      "confidence": "contested",
+      "outliers": ["Rules Judge: scored 8 vs median 7.5 - Rules Judge gave higher score for clear timelines and explanation of standard vs expedited paths, while Holistic Judge noted contradictions and reactive contact details"]
+    }
+  },
+  "average_score": 7.33,
+  "rule_errors_confirmed": [],
+  "assessment": "The agent effectively resolved the duplicate charge issue through escalation with clear case details and direct contacts. They demonstrated good ownership and provided actionable resolution paths. Empathy was adequate but could have been stronger through more explicit acknowledgment of the customer's urgent financial concern. Policy clarity suffered slightly from initial timeline contradictions and reactive information sharing.",
+  "judge_agreement": "Judges agreed on empathy (both scored 7) and resolution approach through escalation. They disagreed on policy clarity, with Rules Judge finding timelines clear (8) while Holistic Judge noted contradictions and reactive details (7). Resolution quality scores varied moderately with Rules Judge giving 9 and Holistic Judge giving 8, though both recognized strong ownership and concrete escalation."
+}
+```

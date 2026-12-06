@@ -10,6 +10,8 @@ import Replay, { RunItYourself } from './Replay';
 import { href, useRoute, type Route } from './router';
 import type { Confidence, JudgeScore, LeaderboardEntry, RunManifest, ScenarioScore, Turn } from './types';
 import { joinLevel, levelOptions, pickerModel, splitLevel, swapModel } from './reasoning.js';
+import { hasGaps, runOutcome } from './outcome';
+import OutcomeNotes from './OutcomeNotes';
 
 type LoadState<T> = { data?: T; error?: string; loading: boolean };
 function useLoad<T>(loader: (() => Promise<T>) | null, deps: unknown[]): LoadState<T> {
@@ -430,8 +432,20 @@ function Progress({ runId, onViewResults }: { runId: string; onViewResults: (run
   }, [runId]);
   useEffect(() => { if (terminal.current) terminal.current.scrollTop = terminal.current.scrollHeight; }, [progress?.logTail]);
   const status = progress?.status ?? 'running';
+  const models = progress?.models ?? [];
+  const failures = [...(progress?.failures ?? []), ...(progress?.judgeFailures ?? [])];
+  // A stopped run gets notes only when it recorded failures; an early stop (a missing key, say) has none.
+  const outcome = progress && (status === 'done' || (status === 'error' && failures.length))
+    ? runOutcome(models, progress.scenarios ?? [], progress.leaderboard ?? [], failures) : null;
+  const gaps = status === 'done' && outcome !== null && hasGaps(outcome);
+  const unscored = gaps ? outcome.unscored.length : 0;
+  const title = status === 'error' ? 'Run stopped' : status === 'running' ? 'Running'
+    : unscored ? `${models.length - unscored} of ${models.length} models scored` : gaps ? 'Run complete, with gaps' : 'Run complete';
+  const chip = status === 'running' ? '● IN PROGRESS' : status === 'error' ? '× ERROR'
+    : unscored ? `⚠ ${unscored} NOT SCORED` : gaps ? '⚠ PARTLY SCORED' : '✓ DONE';
   return <div className="page app-page reveal">
-    <section className="app-heading"><div><p className="eyebrow">LIVE EVALUATION</p><h1>{status === 'done' ? 'Run complete' : status === 'error' ? 'Run stopped' : 'Running'}</h1><p className="model-id">{runId}</p></div><span className={`status-chip ${status}`}>{status === 'running' ? '● IN PROGRESS' : status === 'done' ? '✓ DONE' : '× ERROR'}</span></section>
+    <section className="app-heading"><div><p className="eyebrow">LIVE EVALUATION</p><h1>{title}</h1><p className="model-id">{runId}</p></div><span className={`status-chip ${gaps ? 'partial' : status}`}>{chip}</span></section>
+    {outcome && <OutcomeNotes outcome={outcome} total={models.length} nameOf={(model) => progress?.leaderboard?.find((entry) => entry.modelId === model)?.modelName ?? model}/>}
     <section className="progress-panel"><div className="terminal-head"><span>TOURNAMENT LOG / LAST 50 LINES</span><b>{progress?.logTail.length ?? 0} LINES</b></div><pre ref={terminal}>{progress?.logTail.length ? progress.logTail.join('\n') : 'Waiting for pipeline output…'}</pre></section>
     {(progress?.error || error) && <p className="run-error">{progress?.error ?? error}</p>}
     {status === 'done' && <div className="progress-action"><button onClick={() => void onViewResults(runId)}>VIEW RESULTS <span>→</span></button></div>}

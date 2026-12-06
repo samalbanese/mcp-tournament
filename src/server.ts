@@ -8,7 +8,7 @@ import { ModelRefError, parseModelRef } from './config/model-ref.js';
 import { applyReasoningCatalog, seatRef } from './config/reasoning.js';
 import { normalizeRunPlan, RunPlanError } from './run-plan.js';
 import { JUDGES, resolveRoleModel } from './config/judges.js';
-import { evaluateTournament, type TournamentRun } from './pipeline.js';
+import { evaluateTournament, RunFailedError, type PairFailure, type TournamentRun } from './pipeline.js';
 import {
   BenchDefinitionSchema,
   BenchSaveError,
@@ -37,11 +37,21 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 type RunStatus = 'running' | 'done' | 'error';
-interface ActiveRun {
+interface RunSeats {
+  /** Candidate IDs as the leaderboard and failures name them, so the GUI can say how many were scored. */
+  models: string[];
+  /** Scenario IDs as leaderboard scenario scores name them. */
+  scenarios: string[];
+}
+interface ActiveRun extends RunSeats {
   runId: string;
   status: RunStatus;
   logTail: string[];
   leaderboard?: TournamentRun['leaderboard'];
+  /** Candidate/scenario pairs that got no score, and why. A finished or stopped run can have these. */
+  failures?: PairFailure[];
+  /** Judges that failed on pairs the rest of the panel still scored. */
+  judgeFailures?: PairFailure[];
   error?: string;
 }
 export interface HandlerOptions {
@@ -221,9 +231,11 @@ async function suggestCriteria(fetcher: typeof fetch, apiKey: string, question: 
   throw new Error('OpenRouter did not return three valid scoring criteria after one retry');
 }
 
-function runInBackground(input: z.infer<typeof runRequestSchema>, runId: string, resultsDir: string, evaluate: typeof evaluateTournament, catalog: Catalog): void {
-  const state: ActiveRun = { runId, status: 'running', logTail: [] };
+function runInBackground(input: z.infer<typeof runRequestSchema>, seats: RunSeats, runId: string, resultsDir: string, evaluate: typeof evaluateTournament, catalog: Catalog): void {
+  const state: ActiveRun = { runId, status: 'running', logTail: [], ...seats };
   runs.set(runId, state);
+  const scrubFailures = (failures: PairFailure[] = []) =>
+    failures.map(failure => ({ ...failure, error: scrub(failure.error, input.apiKey) }));
   activeApiKey = input.apiKey;
   const previousKey = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = input.apiKey;
@@ -243,10 +255,16 @@ function runInBackground(input: z.infer<typeof runRequestSchema>, runId: string,
     outputRoot: resultsDir,
     runId,
   }).then(run => {
-    state.status = 'done';
+    state.failures = scrubFailures(run.failures);
+    state.judgeFailures = scrubFailures(run.judgeFailures);
     state.leaderboard = JSON.parse(fs.readFileSync(path.join(run.runDir, 'leaderboard.json'), 'utf8')) as TournamentRun['leaderboard'];
+    state.status = 'done';
     logInfo(`Completed local GUI run ${runId}`);
   }).catch((error: unknown) => {
+    if (error instanceof RunFailedError) {
+      state.failures = scrubFailures(error.failures);
+      state.judgeFailures = scrubFailures(error.judgeFailures);
+    }
     state.status = 'error';
     state.error = scrub(error instanceof Error ? error.message : String(error), input.apiKey);
     logError(`Local GUI run ${runId} failed: ${state.error}`);
@@ -376,6 +394,7 @@ export function createRequestHandler(options: HandlerOptions): http.RequestListe
           });
           return;
         }
+        let seats: RunSeats;
         try {
           // Same checks the run makes, so a bad level or scenario fails here instead of in the background.
           const plan = normalizeRunPlan({
@@ -386,6 +405,10 @@ export function createRequestHandler(options: HandlerOptions): http.RequestListe
           }, { judges: parsed.data.judges, judgeModels: parsed.data.judgeModels });
           const check = applyReasoningCatalog(plan, catalog);
           if (check.errors.length) throw new RunPlanError(check.errors.join('\n'));
+          seats = {
+            models: plan.candidates.map(candidate => candidate.id),
+            scenarios: plan.scenarios.map(scenario => scenario.id),
+          };
         } catch (error) {
           sendJson(response, 400, {
             error: scrub(error instanceof Error ? error.message : String(error), parsed.data.apiKey),
@@ -393,7 +416,7 @@ export function createRequestHandler(options: HandlerOptions): http.RequestListe
           return;
         }
         const runId = allocateRunId(resultsDir);
-        runInBackground(parsed.data, runId, resultsDir, evaluate, catalog);
+        runInBackground(parsed.data, seats, runId, resultsDir, evaluate, catalog);
         sendJson(response, 202, { runId });
         return;
       }

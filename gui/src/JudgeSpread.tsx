@@ -20,12 +20,12 @@ export default function JudgeSpread({ judges, final, outlierRoles = [], compact 
     <div className="judge-spread-axis">
       <span className="judge-spread-band" style={{ left: `${min * 10}%`, width: `${(max - min) * 10}%` }}/>
       {!compact && Array.from({ length: 11 }, (_, tick) => <i className={tick === 0 || tick === 5 || tick === 10 ? 'major' : ''} style={{ left: `${tick * 10}%` }} key={tick}/>)}
-      {final != null && <span className="judge-spread-final" style={{ left: `${clampScore(final) * 10}%` }} title={`Synthesized score — ${clampScore(final).toFixed(1)}`}/>}
+      {final != null && <span className="judge-spread-final" style={{ left: `${clampScore(final) * 10}%` }} title={`Synthesized score: ${clampScore(final).toFixed(1)}`}/>}
       {judges.map((judge, index) => {
         const score = scores[index] ?? 0;
         const outlier = outliers.has(judge.role.toLowerCase());
         return <svg className={`judge-spread-dot ${scoreClass(score)} ${outlier ? 'outlier' : ''}`} style={{ left: `${score * 10}%` }} viewBox="0 0 12 12" aria-hidden="true" key={`${judge.role}-${index}`}>
-          <title>{judge.name ?? displayRole(judge.role)} — {score.toFixed(1)}</title>
+          <title>{judge.name ?? displayRole(judge.role)}: {score.toFixed(1)}</title>
           {outlier && <circle className="judge-spread-halo" cx="6" cy="6" r="5"/>}
           <circle cx="6" cy="6" r="3"/>
         </svg>;

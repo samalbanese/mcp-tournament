@@ -113,10 +113,10 @@ function Report({ document, scorecards }: { document: StudyDocument; scorecards?
     : reasoningSeats.map(seat => `${seat.name}: ${seat.level}`).join(' · ');
   return <article className="study-report">
     <header className="study-hero">
-      <p className="study-eyebrow">Research report <span>/</span> {fixture ? 'Synthetic preview' : 'Model study'}</p>
       <h1>{study.title}</h1>
+      <p className="study-eyebrow">Research report: {fixture ? 'synthetic preview' : 'model study'}</p>
       <p className="study-intro">Who leads, who favors their own family, and where the judges disagree in this study.</p>
-      <div className="study-dateline"><span>{families.length} labs · {scenarioCount} scenarios · {scorecards == null ? scorecards === null ? 'Judge scorecard count unavailable' : 'Counting judge scorecards' : `${scorecards.toLocaleString()} judge scorecards`}</span><time dateTime={meta.finishedAt}>{date(meta.finishedAt)}</time></div>
+      <div className="study-dateline"><span>{families.length} labs, {scenarioCount} scenarios, {scorecards == null ? scorecards === null ? 'Judge scorecard count unavailable' : 'Counting judge scorecards' : `${scorecards.toLocaleString()} judge scorecards`}</span><time dateTime={meta.finishedAt}>{date(meta.finishedAt)}</time></div>
       {fixture && <p className="study-fixture-note">Synthetic fixture with seeded scores and planted preferences. These placeholder findings do not describe real model performance. Batch scorecards are not included in this preview.</p>}
     </header>
 
@@ -167,7 +167,7 @@ function Report({ document, scorecards }: { document: StudyDocument; scorecards?
         <div><h3>How scores become a ranking</h3><p>Judges score answers independently with one shared lens and without candidate names. Each judge’s answer score is the mean of the criteria it returned. An answer needs at least two judges to enter this analysis.</p><p>We average the judge scores for each answer, then average answers for each candidate. The 95% bootstrap intervals repeatedly sample whole scenarios, preserving the scores attached to each one. The analysis uses raw judge scores, not the synthesizer’s verdict.</p><h3>Shared judge lens</h3><p>{study.judgeLens}</p></div>
         <dl className="study-method-facts">
           <div><dt>Planned sample</dt><dd>{study.candidates.length} candidates × {scenarioCount} scenarios; one answer each</dd></div>
-          <div><dt>Observed answers</dt><dd>{analysis.answers.total} recorded · {analysis.answers.analyzed} analyzed · {analysis.answers.dropped} dropped</dd></div>
+          <div><dt>Observed answers</dt><dd>{analysis.answers.total} recorded, {analysis.answers.analyzed} analyzed, {analysis.answers.dropped} dropped</dd></div>
           <div><dt>Unobserved answers</dt><dd>{Math.max(0, study.candidates.length * scenarioCount - analysis.answers.total)} planned answers without score rows</dd></div>
           <div><dt>Judges and scorecards</dt><dd>{study.judges.length} judges · {scorecards == null ? 'Count unavailable' : `${scorecards} recorded scorecards`}</dd></div>
           <div><dt>Reasoning levels</dt><dd>{reasoningSummary}</dd></div>

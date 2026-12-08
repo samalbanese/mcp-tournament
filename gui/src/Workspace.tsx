@@ -145,7 +145,7 @@ export function WorkspaceShell({
           </span>
           <span>
             tournament
-            <span className="brand-caption">MODEL EVALUATION STUDIO</span>
+            <span className="brand-caption">Model evaluation studio</span>
           </span>
         </a>
         <div className="workspace-picker">
@@ -156,7 +156,7 @@ export function WorkspaceShell({
           </div>
           <span className="workspace-badge">MCP</span>
         </div>
-        <p className="nav-caption">WORKSPACE</p>
+        <p className="nav-caption">Workspace</p>
         <nav className="workspace-nav" aria-label="Workspace">
           {nav.map((item) => (
             <a
@@ -166,12 +166,12 @@ export function WorkspaceShell({
             >
               <Icon name={item.icon} />
               {item.title}
-              {item.view === "lab" && <small>TRY IT</small>}
+              {item.view === "lab" && <small>Try it</small>}
             </a>
           ))}
         </nav>
         <div className="nav-section-heading">
-          <p className="nav-caption">EXPERIMENTS</p>
+          <p className="nav-caption">Experiments</p>
           <span>{runs.length.toString().padStart(2, "0")}</span>
         </div>
         <nav className="experiment-nav" aria-label="Experiments">
@@ -237,7 +237,6 @@ export function WorkspaceShell({
             </a>
           </nav>
           <div className="local-status">
-            <span />
             {appMode
               ? "Running on your machine"
               : "Recorded runs · No key needed"}
@@ -272,8 +271,7 @@ export function WorkspaceShell({
             </select>
           </div>
           <span className="demo-status">
-            <span />
-            {appMode ? "LOCAL WORKSPACE" : "EXPLORE THE DEMO"}
+            {appMode ? "Local workspace" : "Explore the demo"}
           </span>
           <details className="mobile-workspace-menu">
             <summary aria-label="Workspace menu">
@@ -304,7 +302,7 @@ export function WorkspaceShell({
         </main>
         <footer className="workspace-footer">
           <span>
-            MCP TOURNAMENT <i>/</i> Evidence over intuition.
+            MCP Tournament <i>/</i> Evidence over intuition.
           </span>
           <span>
             Local-first. Open source. Built by{" "}
@@ -418,8 +416,7 @@ export default function RunWorkspace({
       <div className="studio-page">
         <h1>No completed candidates yet.</h1>
         <p>
-          This run has no scores to compare. Choose another experiment or
-          inspect the run locally.
+          This run has no scores to compare. Choose another experiment.
         </p>
         {outcomeNotes}
       </div>
@@ -437,11 +434,6 @@ export default function RunWorkspace({
     <div className="studio-page reveal">
       <section className="studio-heading">
         <div>
-          <p className="studio-eyebrow">
-            <span /> BENCHMARK INTELLIGENCE{" "}
-            <span className="heading-separator">/</span>{" "}
-            {humanizePlugin(run.plugin).toUpperCase()}
-          </p>
           <h1>{titles[view]}</h1>
           <p className="studio-description">
             {view === "home"
@@ -458,12 +450,8 @@ export default function RunWorkspace({
         />
       </section>
       <div className="experiment-context">
-        {hasGaps(outcome) ? (
-          <span className="complete-badge partial">⚠ PARTLY SCORED</span>
-        ) : (
-          <span className="complete-badge">
-            <Icon name="check" size={12} /> RECORDED RUN
-          </span>
+        {hasGaps(outcome) && (
+          <span className="complete-badge partial">▲ Partly scored</span>
         )}
         <span>{run.scenarios[0]?.name ?? humanizePlugin(run.plugin)}</span>
         <time dateTime={run.createdAt}>
@@ -493,7 +481,7 @@ export default function RunWorkspace({
           href={href({ view: "lab", runId: run.runId })}
           aria-current={view === "lab" ? "page" : undefined}
         >
-          Decision lab <span>INTERACTIVE</span>
+          Decision lab <span>Interactive</span>
         </a>
         <a
           className="replay-tab"
@@ -587,7 +575,7 @@ function Overview({
     <>
       <div className="overview-metrics">
         <div>
-          <span>CANDIDATE MODELS</span>
+          <span>Candidate models</span>
           <strong>{String(entries.length).padStart(2, "0")}</strong>
           <small>
             {run.candidates.length > entries.length
@@ -596,7 +584,7 @@ function Overview({
           </small>
         </div>
         <div>
-          <span>INDEPENDENT JUDGES</span>
+          <span>Independent judges</span>
           <strong>
             {String(run.judges.length).padStart(2, "0")}
             <i> + arbiter</i>
@@ -604,7 +592,7 @@ function Overview({
           <small>Separate perspectives, shared rubric</small>
         </div>
         <div>
-          <span>EVALUATION CRITERIA</span>
+          <span>Evaluation criteria</span>
           <strong>{String(criteria.length).padStart(2, "0")}</strong>
           <small>
             Across {run.scenarios.length} scenario
@@ -612,7 +600,7 @@ function Overview({
           </small>
         </div>
         <div>
-          <span>CRITERIA WITH DISSENT</span>
+          <span>Criteria with dissent</span>
           <strong className="dissent-value">
             {String(dissent).padStart(2, "0")}
           </strong>
@@ -623,10 +611,9 @@ function Overview({
         <section className="ranking-panel">
           <div className="studio-section-head">
             <div>
-              <p className="studio-kicker">THE RESULTS</p>
               <h2>Model leaderboard</h2>
             </div>
-            <span className="muted-label">RECORDED SCORE / 10</span>
+            <span className="muted-label">Recorded score out of 10</span>
           </div>
           <div className="ranking-list">
             {ordered.map((entry, index) => (
@@ -665,11 +652,11 @@ function Overview({
                   <span>
                     {index === 0
                       ? gap === 0
-                        ? "JOINT LEAD"
+                        ? "Joint lead"
                         : entries.length === 1
-                          ? "SINGLE MODEL"
-                          : "TOP SCORE"
-                      : "OVERALL"}
+                          ? "Single model"
+                          : "Top score"
+                      : "Overall"}
                   </span>
                 </div>
                 <Icon name="arrow" size={16} />
@@ -677,14 +664,13 @@ function Overview({
             ))}
           </div>
           <div className="ranking-footnote">
-            <span className="tiny-dot" />
             Scores preserved from the original run. Select a model to audit its
             scorecard.
           </div>
         </section>
         <aside className="finding-panel">
           <div className="finding-top">
-            <span className="studio-kicker">THE TAKEAWAY</span>
+            <span className="studio-kicker">The takeaway</span>
             <span className="finding-icon">↗</span>
           </div>
           <span className="finding-label">
@@ -716,7 +702,6 @@ function Overview({
         <section className="criteria-panel">
           <div className="studio-section-head">
             <div>
-              <p className="studio-kicker">BEYOND THE AVERAGE</p>
               <h2>Where each model stands</h2>
             </div>
             <Icon name="sliders" />
@@ -729,7 +714,7 @@ function Overview({
               </caption>
               <thead>
                 <tr>
-                  <th>CRITERION</th>
+                  <th>Criterion</th>
                   {ordered.map((entry, index) => (
                     <th key={entry.modelId}>
                       <span className={`legend-dot model-color-${index % 4}`} />
@@ -779,13 +764,12 @@ function Overview({
               <i className="contested-dot" />
               Contested score
             </span>
-            <span>Arbitrated criteria · 0–10 scale</span>
+            <span>Arbitrated criteria, scored 0 to 10</span>
           </div>
         </section>
         <section className="dissent-panel">
           <div className="studio-section-head">
             <div>
-              <p className="studio-kicker">DISAGREEMENT IS DATA</p>
               <h2>
                 {insight
                   ? "A closer look at the dissent"
@@ -798,8 +782,8 @@ function Overview({
             <>
               <div className="dissent-tag">
                 {insight.score.confidence === "contested"
-                  ? "CONTESTED"
-                  : "JUDGE DISSENT"}
+                  ? "Contested"
+                  : "Judge dissent"}
                 <span>{criterionLabel(insight.criterion)}</span>
               </div>
               <p className="dissent-model">{insight.entry.modelName}</p>
@@ -829,9 +813,9 @@ function Overview({
       </div>
       <section className="pipeline-strip" aria-label="Evaluation process">
         <span>
-          ONE QUESTION.
+          One question.
           <br />
-          <b>FOUR ACCOUNTABLE STAGES.</b>
+          <b>Four accountable stages.</b>
         </span>
         {[
           { n: "01", title: "Execute", detail: "Capture every answer" },
@@ -880,7 +864,6 @@ function DecisionLab({
   return (
     <div className="lab-grid">
       <section className="weight-panel">
-        <p className="studio-kicker">DEFINE WHAT GOOD MEANS</p>
         <h2>What matters to you?</h2>
         <p>
           Move the sliders to change the relative importance of each criterion.
@@ -948,10 +931,8 @@ function DecisionLab({
       <section className="weighted-results">
         <div className="studio-section-head">
           <div>
-            <p className="studio-kicker">LIVE WHAT-IF ANALYSIS</p>
             <h2>Your weighted ranking</h2>
           </div>
-          <span className="live-dot" />
         </div>
         <p className="lab-verdict" aria-live="polite">
           {!total
@@ -1124,7 +1105,7 @@ function CompareEvidence({
       {prompt && (
         <details className="shared-prompt">
           <summary>
-            <span>THE SHARED PROMPT</span>
+            <span>The shared prompt</span>
             {run.scenarios.find((s) => s.id === scenarioId)?.name}
             <Icon name="plus" size={15} />
           </summary>
@@ -1196,13 +1177,13 @@ function CompareEvidence({
                 </div>
                 {item?.synthesis && (
                   <div className="evidence-assessment">
-                    <p className="studio-kicker">ARBITER ASSESSMENT</p>
+                    <p className="studio-kicker">Arbiter assessment</p>
                     <p>{item.synthesis.assessment}</p>
                   </div>
                 )}
                 <div className="evidence-answer">
                   <p className="studio-kicker">
-                    ORIGINAL MODEL OUTPUT{" "}
+                    Original model output{" "}
                     <span>
                       {turns.length} turn{turns.length === 1 ? "" : "s"}
                     </span>

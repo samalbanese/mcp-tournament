@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadJudges, loadSynthesis, loadTurns } from './data';
-import { humanizePlugin } from './format';
+import { humanizePlugin, sentenceCase } from './format';
 import JudgeSpread from './JudgeSpread';
 import { href } from './router';
 import type { JudgeScore, LeaderboardEntry, RunManifest, ScenarioScore, Synthesis } from './types';
@@ -147,13 +147,12 @@ export function RunItYourself() {
 
   return <section className="run-it-yourself">
     <div className="cta-copy">
-      <p className="eyebrow">EVERY WORD ABOVE IS REAL MODEL OUTPUT</p>
       <h2>Run it yourself</h2>
       <p>Bring your own OpenRouter key. A full run costs cents, and the evidence stays on your machine.</p>
       <a href="https://github.com/samalbanese/mcp-tournament#readme">Or wire it into Claude Desktop / Cursor: see the README <span>↗</span></a>
     </div>
     <div className="command-block">
-      <div><span>LOCAL SETUP / POWERSHELL OR TERMINAL</span><button type="button" onClick={() => void copy()}>{copied ? 'COPIED' : 'COPY'}</button></div>
+      <div><span>Local setup in PowerShell or a terminal</span><button type="button" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</button></div>
       <pre ref={commandBlock} tabIndex={0}>{COMMANDS}</pre>
     </div>
   </section>;
@@ -164,7 +163,7 @@ function JudgeCard({ judge, run, elapsed }: { judge: TimedJudge; run: RunManifes
   const finalScore = averageJudgeScore(judge.score);
   const progress = clamp((elapsed - judge.revealAt) / 700);
   return <article className="replay-judge-card">
-    <header><span>{manifest?.name ?? judge.role}</span><small>{judge.role.toUpperCase()}</small></header>
+    <header><span>{manifest?.name ?? judge.role}</span><small>{sentenceCase(judge.role)}</small></header>
     <div><b className={scoreClass(finalScore)}>{(finalScore * progress).toFixed(1)}</b><span>/ 10</span></div>
     <q>{shortJustification(judge.score)}</q>
   </article>;
@@ -179,7 +178,7 @@ function CandidateLane({ lane, run, elapsed, renderInline }: { lane: TimedLane; 
     if (response.current) response.current.scrollTop = response.current.scrollHeight;
   }, [visibleText, complete]);
   return <article className={`replay-lane ${complete ? 'complete' : ''}`}>
-    <header className="replay-lane-head"><div><span>CANDIDATE / {lane.entry.tier.toUpperCase()}</span><h2>{lane.entry.modelName}</h2><small>{lane.entry.modelId}</small></div><span className={`status-chip ${complete ? 'done' : 'running'}`}>{complete ? 'DONE' : 'GENERATING'}</span></header>
+    <header className="replay-lane-head"><div><span>{sentenceCase(lane.entry.tier)} tier candidate</span><h2>{lane.entry.modelName}</h2><small>{lane.entry.modelId}</small></div><span className={`status-chip ${complete ? 'done' : 'running'}`}>{complete ? 'Done' : 'Generating'}</span></header>
     <div className="replay-response" ref={response}>{complete ? renderInline(lane.response) : visibleText}{!complete && <span className="block-cursor" aria-hidden="true">▮</span>}</div>
     <div className="replay-judges" aria-label={`Judgments for ${lane.entry.modelName}`}>
       {lane.timedJudges.filter((judge) => elapsed >= judge.revealAt).map((judge) => <JudgeCard judge={judge} run={run} elapsed={elapsed} key={judge.role}/>)}
@@ -194,7 +193,7 @@ function ArbiterPanel({ timeline, run, elapsed, renderInline }: { timeline: Time
   const outliers = timeline.lanes.flatMap((lane) => Object.entries(lane.synthesis?.final_scores ?? {}).flatMap(([criterion, result]) =>
     result.outliers.map((note) => ({ model: lane.entry.modelName, criterion, note }))));
   return <section className="replay-arbiter stage-arrival">
-    <div className="stage-heading"><div><p className="eyebrow">STAGE 03 / SYNTHESIZER ARBITRATION</p><h2>Signal from disagreement</h2></div><span>ARBITER / {timeline.lanes[0]?.entry.scenarioScores[0]?.scenarioName ?? 'SCENARIO'}</span></div>
+    <div className="stage-heading"><div><h2>Signal from disagreement</h2><p className="eyebrow">Stage 3: synthesizer arbitration</p></div><span>Arbiter on {timeline.lanes[0]?.entry.scenarioScores[0]?.scenarioName ?? 'this scenario'}</span></div>
     <div className="arbiter-assessments">
       {timeline.lanes.map((lane) => {
         const laneVisible = clamp(visibleWords - lane.synthesisWordStart, 0, lane.synthesisChunks.length);
@@ -208,21 +207,21 @@ function ArbiterPanel({ timeline, run, elapsed, renderInline }: { timeline: Time
           : <em>Synthesis record unavailable.</em>}{lane.synthesis && laneStarted && !laneComplete && <span className="block-cursor" aria-hidden="true">▮</span>}</p>{laneComplete && <div className="replay-arbiter-spread"><JudgeSpread judges={spreadJudges} final={lane.synthesis?.average_score} outlierRoles={outlierRoles}/></div>}</article>;
       })}
     </div>
-    {complete && outliers.length > 0 && <div className="replay-outliers"><div className="section-label"><span>OUTLIER NOTES</span><b>{outliers.length} FLAGGED</b></div>{outliers.map((item, index) => <article className="outlier" key={`${item.model}-${item.criterion}-${index}`}><span>▲ {item.criterion.replaceAll('_', ' ')}</span><p><b>{item.model}</b>: {item.note}</p></article>)}</div>}
+    {complete && outliers.length > 0 && <div className="replay-outliers"><div className="section-label"><span>Outlier notes</span><b>{outliers.length} flagged</b></div>{outliers.map((item, index) => <article className="outlier" key={`${item.model}-${item.criterion}-${index}`}><span>▲ {item.criterion.replaceAll('_', ' ')}</span><p><b>{item.model}</b>: {item.note}</p></article>)}</div>}
   </section>;
 }
 
 function ReplayLeaderboard({ timeline, entries, elapsed, runId }: { timeline: Timeline; entries: LeaderboardEntry[]; elapsed: number; runId: string }) {
   const finale = elapsed >= timeline.ctaAt;
   return <section className="replay-ranking stage-arrival">
-    <div className="stage-heading"><div><p className="eyebrow">STAGE 04 / AGGREGATE</p><h2>Leaderboard assembled</h2></div><span>FINAL / {entries.length} CANDIDATES</span></div>
+    <div className="stage-heading"><div><h2>Leaderboard assembled</h2><p className="eyebrow">Stage 4: aggregate</p></div><span>Final ranking of {entries.length} candidates</span></div>
     <div className={`replay-ranks ${finale ? 'finale' : ''}`}>
       {entries.map((entry, index) => {
         const revealAt = timeline.leaderboardStart + index * 420;
         if (elapsed < revealAt) return null;
         const scoreProgress = clamp((elapsed - revealAt) / 700);
         return <a className={`replay-rank-row ${finale && index === 0 ? 'champion' : ''}`} href={href({ view: 'model', runId, modelId: entry.modelId })} key={entry.modelId}>
-          <span className="rank">{String(index + 1).padStart(2, '0')}{finale && index === 0 && <small className="champion-chip">CHAMPION</small>}</span><div><h3>{entry.modelName}</h3><small>{entry.modelId}</small></div><div className={`replay-overall ${scoreClass(entry.overallAverage)}`}><b>{(entry.overallAverage * scoreProgress).toFixed(2)}</b><span>/ 10</span></div>
+          <span className="rank">{String(index + 1).padStart(2, '0')}{finale && index === 0 && <small className="champion-chip">Champion</small>}</span><div><h3>{entry.modelName}</h3><small>{entry.modelId}</small></div><div className={`replay-overall ${scoreClass(entry.overallAverage)}`}><b>{(entry.overallAverage * scoreProgress).toFixed(2)}</b><span>/ 10</span></div>
         </a>;
       })}
     </div>
@@ -231,10 +230,10 @@ function ReplayLeaderboard({ timeline, entries, elapsed, runId }: { timeline: Ti
 
 function ReplayScrubber({ timeline, elapsed, onSeek }: { timeline: Timeline; elapsed: number; onSeek: (elapsed: number) => void }) {
   const marks = [
-    { at: timeline.candidatesEnd, label: '01 EXECUTE' },
-    { at: timeline.arbiterStart, label: '02 JUDGE' },
-    { at: timeline.arbiterEnd, label: '03 SYNTH' },
-    { at: timeline.leaderboardStart, label: '04 RANK' },
+    { at: timeline.candidatesEnd, label: '01 Execute' },
+    { at: timeline.arbiterStart, label: '02 Judge' },
+    { at: timeline.arbiterEnd, label: '03 Synth' },
+    { at: timeline.leaderboardStart, label: '04 Rank' },
   ];
   return <div className="replay-scrubber">
     <div className="replay-scrubber-track"><span style={{ width: `${clamp(elapsed / timeline.total) * 100}%` }}/></div>
@@ -304,7 +303,7 @@ export default function Replay({ run, entries, renderInline }: { run: RunManifes
     return () => cancelAnimationFrame(frame);
   }, [timeline, reducedMotion, playing, speed]);
 
-  if (loadError) return <div className="page replay-page"><section className="empty"><p className="eyebrow">REPLAY UNAVAILABLE</p><h1>No playback data</h1><p>{loadError}</p></section></div>;
+  if (loadError) return <div className="page replay-page"><section className="empty"><h1>No playback data</h1><p>{loadError}</p></section></div>;
   if (!timeline) return <div className="page replay-page"><div className="skeleton-stack" aria-label="Loading replay"><span/><span/><span/></div></div>;
 
   const stage = elapsed < timeline.candidatesEnd ? 1 : elapsed < timeline.arbiterStart ? 2 : elapsed < timeline.arbiterEnd ? 3 : elapsed < timeline.ctaAt ? 4 : 5;
@@ -334,22 +333,22 @@ export default function Replay({ run, entries, renderInline }: { run: RunManifes
 
   return <div className="page replay-page reveal">
     <nav className="crumbs"><a href={href({ view: 'home', runId: run.runId })}>{run.runId}</a><i>/</i><span>Replay theater</span></nav>
-    <section className="replay-hero"><div><p className="eyebrow">REAL RUN / STAGED PLAYBACK</p><h1>Replay theater</h1><p>{humanizePlugin(run.plugin)} · {entries.length} models · {run.judges.length} judges · no simulation</p></div><span className="replay-live">● STAGE 0{stage} / 05</span></section>
+    <section className="replay-hero"><div><h1>Replay theater</h1><p>A real {humanizePlugin(run.plugin)} run, played back in stages: {entries.length} models and {run.judges.length} judges, no simulation.</p></div><span className="replay-live">Stage {stage} of 5</span></section>
     <div className={`replay-controls ${reducedMotion ? 'reduced' : ''}`}>
-      {reducedMotion ? <p>REDUCED MOTION ENABLED / COMPLETE RUN SHOWN</p> : <>
-        <button type="button" onClick={togglePlayback} aria-pressed={!playing}>{playing ? 'Ⅱ PAUSE' : '▶ PLAY'}</button>
-        <button type="button" onClick={() => setSpeed((current) => current === 1 ? 4 : 1)}>SPEED {speed}×</button>
-        <button type="button" onClick={skip}>SKIP TO END <span>→</span></button>
+      {reducedMotion ? <p>Reduced motion is on, so the complete run is shown.</p> : <>
+        <button type="button" onClick={togglePlayback} aria-pressed={!playing}>{playing ? 'Ⅱ Pause' : '▶ Play'}</button>
+        <button type="button" onClick={() => setSpeed((current) => current === 1 ? 4 : 1)}>Speed {speed}×</button>
+        <button type="button" onClick={skip}>Skip to end <span>→</span></button>
       </>}
     </div>
     {!reducedMotion && <ReplayScrubber timeline={timeline} elapsed={elapsed} onSeek={seek}/>}
     {promptLane?.prompt && <section className="replay-prompt" aria-labelledby="replay-prompt-title">
-      <header><p className="eyebrow">THE PROMPT</p><span>WHAT EVERY MODEL WAS ASKED</span></header>
+      <header><p className="eyebrow">The prompt</p><span>What every model was asked</span></header>
       <h2 id="replay-prompt-title">{promptLane.scenario.scenarioName}</h2>
       <p>{promptLane.prompt}</p>
     </section>}
     <section className="replay-candidates">
-      <div className="stage-heading"><div><p className="eyebrow">STAGE 01 + 02 / EXECUTE → JUDGE PANEL</p><h2>Candidate field</h2></div><span>WORD STREAM / REAL OUTPUT</span></div>
+      <div className="stage-heading"><div><h2>Candidate field</h2><p className="eyebrow">Stages 1 and 2: execute, then judge</p></div><span>Real output, word by word</span></div>
       <div className={`replay-lanes ${elapsed >= timeline.arbiterStart && elapsed < timeline.arbiterEnd ? 'converging' : ''}`}>{timeline.lanes.map((lane) => <CandidateLane lane={lane} run={run} elapsed={elapsed} renderInline={renderInline} key={lane.entry.modelId}/>)}</div>
     </section>
     {elapsed >= timeline.arbiterStart && <ArbiterPanel timeline={timeline} run={run} elapsed={elapsed} renderInline={renderInline}/>}

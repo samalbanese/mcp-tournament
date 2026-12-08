@@ -1,0 +1,5 @@
+{
+  "allow": {
+    "US2": ["sent only to your local server"]
+  }
+}

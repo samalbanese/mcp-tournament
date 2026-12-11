@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "about": "Pits AI models against each other on your own question, with a panel of AI judges scoring every answer.",
+  "live": {
+    "url": "https://mcp-tournament.pages.dev",
+    "public": true
+  },
+  "repo": "https://github.com/samalbanese/mcp-tournament",
+  "demo": "live"
+}
